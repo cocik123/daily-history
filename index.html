@@ -23,13 +23,19 @@ h3{font-size:17px;margin:26px 0 4px;color:var(--key)}
 p{margin:10px 0}
 figure{margin:12px 0 0}figure img{display:block;margin:auto;height:auto;border-radius:10px;background:var(--sea)}
 figcaption{margin-top:6px;font-size:14px;line-height:1.5;color:var(--sub)}figcaption small{font-size:12px}figcaption a{color:inherit}
-/* 어디, 어떤 때: 왼쪽에 지도, 오른쪽에 그 시기 */
-.when{display:grid;grid-template-columns:132px 1fr;gap:14px;margin:16px 0 4px;align-items:start}
-.map{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--sea)}
-.map svg{display:block;width:100%;height:100%;fill:var(--land);stroke:var(--sea);stroke-width:.8}
-.map .l{stroke:var(--dot);stroke-width:2;stroke-dasharray:5 4;fill:none}
-.map i{position:absolute;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:var(--dot);border:2px solid var(--bg)}
-.when b{display:block;color:var(--key);line-height:1.4}.when p{margin:3px 0 0;font-size:15px;line-height:1.6}
+.era{margin:18px 0 0;padding:12px 14px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);font-size:16px;line-height:1.65}.era b{display:block;color:var(--key)}
+/* 지도: 바탕 그림 위에 길과 점, 이름을 얹는다. 바탕이 늘 밝으므로 글자와 점의 색은 어두운 화면에서도 같다 */
+.map{position:relative;aspect-ratio:10/9;border-radius:10px;overflow:hidden;background:#cfdfe4;color:#1b2624}
+.map>img{width:100%;height:100%;border-radius:0}
+.map>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.map .h{stroke:#fff;stroke-width:5;opacity:.75}.map .r{stroke:#b3300d;stroke-width:2.4}.map .d{stroke:#b3300d;stroke-width:2.4;stroke-dasharray:7 6}
+.map i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#b3300d;border:2px solid #fff}
+.map i.ref{width:8px;height:8px;margin:-4px;background:#46534f;border-width:1.5px}
+.map b{position:absolute;white-space:nowrap;font-size:14px;line-height:18px;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff}.map b.ref{font-size:12px;line-height:15px;font-weight:500;color:#35423e}
+.map .in{position:absolute;width:27%;aspect-ratio:1;background:#e3ecee;border:1.5px solid #fff;border-radius:8px;overflow:hidden}
+.in svg{display:block;width:100%;height:100%;fill:#a9bbb0;stroke:#e3ecee;stroke-width:.6}.in u{position:absolute;border:2px solid #b3300d;min-width:7px;min-height:7px;transform:translate(-50%,-50%)}
+.flow{margin-top:30px;border-top:1px solid var(--line);padding-top:14px}.flow button{display:block;width:100%;text-align:left;margin-top:8px;line-height:1.45}.flow small,li small b{color:var(--key)}.flow small{display:block;font-size:14px}
+@media(prefers-color-scheme:dark){.map{filter:brightness(.86)}}
 nav,.go{position:fixed;inset:auto 0 0;background:var(--bg);padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 nav div,.go div{max-width:568px;margin:auto;display:flex;gap:8px}nav button{flex:1}
 .go{bottom:calc(57px + env(safe-area-inset-bottom,0px));padding:6px 16px;border:0}.go button{flex:1}.go .next{flex:2;box-shadow:inset 0 0 0 2px var(--key);font-weight:700;color:var(--key)}
@@ -43,51 +49,73 @@ dialog header{position:sticky;top:0;background:var(--bg);padding:calc(8px + env(
 <div class="go" id="go"><div><button id="prev">이전</button><button id="next" class="next">다른 이야기</button></div></div>
 <nav aria-label="메뉴"><div><button id="t-read">읽기</button><button id="t-list">목록</button></div></nav>
 <dialog id="one" aria-labelledby="one-t"></dialog>
-<script src="data.js?v=2"></script>
-<script src="pics.js?v=2"></script>
-<script src="map.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="pics.js?v=3"></script>
+<script src="map.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),one=$('one'),LS='annals-v1',KIND={'':'모두',w:'세계사',k:'국사'};
 // 기록은 본 이야기의 차례와 고른 갈래뿐이다. Daily와 Annals를 함께 열어도 서로 지우지 않도록 쓰기 직전에 다시 읽는다
 const read=()=>{try{const o=JSON.parse(localStorage.getItem(LS))||{};return{seen:Array.isArray(o.seen)?o.seen.filter(i=>byId[i]):[],k:o.k in KIND?o.k:''}}catch{return{seen:mem,k}}};
 const write=o=>{mem=o.seen;try{localStorage.setItem(LS,JSON.stringify(o))}catch{}};
-let mem=[],k='',view='read',feed=[],at=-1,find='',left=0;
+let mem=[],k='',page='read',feed=[],at=-1,find='',left=0;
 k=read().k;
 const fits=x=>!k||x.k==k;
 const see=x=>write({seen:mark(read().seen,x.id),k});
 // 앞뒤에서 고른 갈래에 맞는 가장 가까운 이야기
 const near=d=>{for(let i=at+d;feed[i];i+=d)if(fits(feed[i]))return i;return -1};
 const next=()=>{const i=near(1);if(i>=0)at=i;else{const r=pick(read().seen,X.filter(fits));write({seen:r.seen,k});feed.push(r.x);at=feed.length-1}};
-// 작은 지도: 찍을 곳이 모두 들어오게 창을 잡는다. 위도가 높을수록 경도 1도가 짧아지므로(cos) 그만큼 가로를 넓게 잡아야 땅 모양이 눌리지 않는다
-const map=x=>{const la=x.at.map(p=>p[0]),lo=x.at.map(p=>p[1]),mid=a=>(Math.min(...a)+Math.max(...a))/2,gap=a=>Math.max(...a)-Math.min(...a),kr=x.k=='k'&&la.every(v=>v>33&&v<43)&&lo.every(v=>v>124&&v<131);
- const cy=kr?38:mid(la),cx=kr?127.6:mid(lo),c=Math.cos(cy*Math.PI/180),h=kr?11.4:Math.max(x.k=='k'?14:38,gap(la)*1.35,gap(lo)*c*1.35),w=h/c,L=cx-w/2,T=cy+h/2;
- return`<div class="map" role="img" aria-label="지도: ${x.where}"><svg viewBox="${L} ${-T} ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${(x.k=='k'?[0]:[-360,0,360]).map(d=>`<path transform="translate(${d})" vector-effect="non-scaling-stroke" d="${x.k=='k'?LAND.east:LAND.world}"/>`).join('')}${x.id=='line38'?`<path class="l" vector-effect="non-scaling-stroke" d="M${L} -38h${w}"/>`:''}</svg>${x.at.map(([a,o])=>`<i style="left:${((o-L)/w*100).toFixed(1)}%;top:${((T-a)/h*100).toFixed(1)}%"></i>`).join('')}</div>`};
+// 작은 바깥 지도: 큰 지도가 세계나 한반도의 어디쯤인지 네모로 보여 준다. 큰 지도가 이미 넓으면 없어도 안다
+const inset=(x,v)=>{const kr=x.k=='k'&&v.km<330;if(!kr&&v.km>2600||x.k=='k'&&!kr)return'';
+ const lat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI,a=lat(v.y+v.h/2),o=(v.x+v.w/2)*360-180,cy=kr?38:Math.max(-50,Math.min(62,a)),cx=kr?127.6:o,c=Math.cos(cy*Math.PI/180),h=kr?11.4:Math.max(44,v.km/111*3.2),w=h/c,L=cx-w/2,T=cy+h/2;
+ return`<div class="in"><svg viewBox="${L} ${-T} ${w} ${h}" preserveAspectRatio="none">${(kr?[0]:[-360,0,360]).map(d=>`<path transform="translate(${d})" vector-effect="non-scaling-stroke" d="${kr?LAND.east:LAND.world}"/>`).join('')}</svg><u style="left:${(o-L)/w*100}%;top:${(T-a)/h*100}%;width:${v.w*360/w*100}%;height:${(lat(v.y)-lat(v.y+v.h))/h*100}%"></u></div>`};
+// 큰 지도: 산과 강을 그려 둔 바탕(img/m-이름표.webp) 위에 길, 점, 이름을 얹는다. 자리는 view()와 같은 셈으로 찍는다
+const map=x=>{const v=view(x),P=x.map.p.map(p=>{const[a,b]=merc(p.a,p.o);return[(a-v.x)/v.w*100,(b-v.y)/v.w*100]}),at=i=>P[i].map(n=>n.toFixed(2)).join(' '),line=r=>'M'+r.map(i=>at(i)).join('L');
+ const y38=x.id=='line38'?(merc(38,0)[1]-v.y)/v.w*100:0,m=x.map.p.find(p=>!p.t),km=v.km>=1000?Math.round(v.km/100)*100:v.km>=100?Math.round(v.km/10)*10:Math.round(v.km);
+ // 화살촉은 길의 마지막 토막 끝에서 조금 물러난 자리에 그린다
+ const tip=r=>{const[a,b]=[P[r.at(-2)],P[r.at(-1)]],d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/d,(b[1]-a[1])/d],e=[b[0]-u[0]*2.2,b[1]-u[1]*2.2],f=s=>[e[0]-u[0]*3.4-s*u[1]*2,e[1]-u[1]*3.4+s*u[0]*2].map(n=>n.toFixed(2)).join(' ');return`<path d="M${e.map(n=>n.toFixed(2)).join(' ')}L${f(1)}L${f(-1)}Z" fill="#b3300d" stroke="#fff" stroke-width=".5"/>`};
+ return`<figure><div class="map" role="img" aria-label="지도: ${x.map.p.filter(p=>!p.t).map(p=>p.n).join(', ')}"><img src="img/m-${x.id}.webp" width="800" height="720" alt="">
+<svg viewBox="0 0 100 90" aria-hidden="true">${['h','r'].map(c=>x.map.r.map(r=>`<path class="${c}" vector-effect="non-scaling-stroke" d="${line(r)}"/>`).join('')).join('')}${x.map.r.map(tip).join('')}${y38?`<path class="h" vector-effect="non-scaling-stroke" d="M0 ${y38}H100"/><path class="d" vector-effect="non-scaling-stroke" d="M0 ${y38}H100"/>`:''}</svg>
+${inset(x,v)}${x.map.p.map((p,i)=>p.t=='via'?'':`<i class="${p.t}" style="left:${P[i][0]}%;top:${P[i][1]/.9}%"></i><b class="${p.t}" data-x="${P[i][0]}" data-y="${P[i][1]/.9}">${p.n}</b>`).join('')}</div>
+<figcaption>${x.note}<br><small>지도의 가로는 약 ${km.toLocaleString('ko')}km, 나라 경계와 호수는 지금의 것. 높낮이는 <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>${x.id=='snow'?', 길과 강은 © OpenStreetMap 기여자':''}. <a href="https://www.google.com/maps/search/?api=1&query=${m.a},${m.o}" target="_blank" rel="noopener">${m.n} 자리를 구글 지도에서 보기</a></small></figcaption></figure>`};
+// 이름 놓기: 점의 오른쪽, 왼쪽, 아래, 위 가운데 다른 이름이나 점, 지도 끝과 가장 덜 겹치는 자리를 고른다. 참고로 적은 곳은 놓을 자리가 없으면 뺀다
+const lay=()=>{for(const m of document.querySelectorAll('.map')){const W=m.clientWidth,H=m.clientHeight,put=[],ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));if(!W)continue;
+ const L=[...m.querySelectorAll('b')].map(b=>({b,d:b.previousElementSibling,x:b.dataset.x*W/100,y:b.dataset.y*H/100,ref:b.className=='ref'})),n=m.querySelector('.in');
+ for(const l of L){l.b.hidden=l.d.hidden=false;l.box=[l.x-6,l.y-6,l.x+6,l.y+6]}
+ if(n){const s=n.offsetWidth,g=6,best=[[W-s-g,H-s-g],[g,H-s-g],[W-s-g,g],[g,g]].map(([x,y])=>[x,y,L.reduce((a,l)=>a+ov([x-14,y-14,x+s+14,y+s+14],l.box)*(l.ref?1:3),0)]).sort((a,b)=>a[2]-b[2])[0];n.style.left=best[0]+'px';n.style.top=best[1]+'px';put.push([best[0]-2,best[1]-2,best[0]+s+2,best[1]+s+2])}
+ for(const l of[...L].sort((a,b)=>a.ref-b.ref)){const w=l.b.offsetWidth,h=l.b.offsetHeight;let min=1e9,box;
+  for(const[i,[x,y]]of[[9,-h/2],[-w-9,-h/2],[-w/2,8],[-w/2,-h-8],[6,4],[6,-h-4],[-w-6,4],[-w-6,-h-4]].entries()){const b=[l.x+x,l.y+y,l.x+x+w,l.y+y+h],out=w*h-ov(b,[3,3,W-3,H-3]),c=out*4+put.reduce((a,o)=>a+ov(b,o)*2,0)+L.reduce((a,o)=>a+(o==l||o.d.hidden?0:ov(b,o.box)),0)+i*2;if(c<min){min=c;box=b}}
+  if(l.ref&&min>60){l.b.hidden=l.d.hidden=true;continue}
+  l.b.style.left=box[0]+'px';l.b.style.top=box[1]+'px';put.push(box)}}};
 const pic=x=>{const p=PIC[x.id];return p?`<figure><img src="img/${x.id}.webp" width="${p.w}" height="${p.h}" style="width:min(100%,${(52*p.w/p.h).toFixed(1)}vh)" alt="${p.t}" onerror="this.closest('figure').hidden=true"><figcaption>${p.t}<br><small>${p.by}, ${p.lic}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f)}" target="_blank" rel="noopener">위키미디어 공용</a></small></figcaption></figure>`:''};
-const story=(x,h)=>`${h}<p class="at">${x.when}<br>${x.where}</p>${pic(x)}
-<div class="when">${map(x)}<div><b>${x.era.name}</b><p>${x.era.text}</p></div></div>
-${x.s.map(p=>`<p>${p}</p>`).join('')}<h3>왜 그랬나</h3>${x.q.map(p=>`<p>${p}</p>`).join('')}`;
+const ps=a=>a.map(p=>`<p>${p}</p>`).join('');
+// 끝에는 같은 갈래에서 이 일의 바로 앞과 뒤에 있던 큰 사건을 이어 준다. 한 편씩 흩어진 이야기가 줄기로 꿰어지게 하려는 것이다
+const flow=x=>{const a=X.filter(o=>o.k==x.k&&o.big&&o!=x),b=(o,t)=>o?`<button data-id="${o.id}"><small>${t}, ${o.when}</small>${o.title}</button>`:'';
+ return`<div class="flow">${b(a.filter(o=>o.y<=x.y).at(-1),'앞선 큰 사건')}${b(a.find(o=>o.y>x.y),'뒤이은 큰 사건')}</div>`};
+const story=(x,h)=>`${h}<p class="at">${x.when}<br>${x.where}</p>${pic(x)}<div class="era"><b>${x.era.name}</b>${x.era.text}</div>
+<h3>그 전에는</h3>${ps(x.b)}${map(x)}<h3>무슨 일이 있었나</h3>${ps(x.s)}<h3>왜 그랬나</h3>${ps(x.q)}<h3>그 뒤 달라진 것</h3>${ps(x.e)}${flow(x)}`;
 const cut=()=>`<div class="cut" role="group" aria-label="갈래">${Object.entries(KIND).map(([a,b])=>`<button data-k="${a}" aria-pressed="${a==k}">${b}</button>`).join('')}</div>`;
 const rows=()=>{const q=find.trim().replace(/\s/g,'').toLowerCase(),xs=X.filter(x=>fits(x)&&(x.title+x.where+x.when).replace(/\s/g,'').toLowerCase().includes(q)).sort((a,b)=>a.y-b.y);
- return xs.length?`<ul>${xs.map(x=>`<li><button data-id="${x.id}">${x.title}<small>${x.when}, ${x.where}</small></button></li>`).join('')}</ul>`:'<p>그 말이 든 이야기가 없어요. 짧게 줄여 찾아보세요.</p>'};
-const draw=()=>{for(const v of['read','list'])v==view?$('t-'+v).setAttribute('aria-current','page'):$('t-'+v).removeAttribute('aria-current');
- app.className=view;$('go').hidden=view!='read';$('go').style.display=view=='read'?'':'none';
- if(view=='read'){app.innerHTML=cut()+story(feed[at],`<h1>${feed[at].title}</h1>`);$('prev').disabled=near(-1)<0}
+ return xs.length?`<ul>${xs.map(x=>`<li><button data-id="${x.id}">${x.title}<small>${x.big?'<b>큰 사건</b> ':''}${x.when}, ${x.where}</small></button></li>`).join('')}</ul>`:'<p>그 말이 든 이야기가 없어요. 짧게 줄여 찾아보세요.</p>'};
+const draw=()=>{for(const v of['read','list'])v==page?$('t-'+v).setAttribute('aria-current','page'):$('t-'+v).removeAttribute('aria-current');
+ app.className=page;$('go').hidden=page!='read';$('go').style.display=page=='read'?'':'none';
+ if(page=='read'){app.innerHTML=cut()+story(feed[at],`<h1>${feed[at].title}</h1>`);$('prev').disabled=near(-1)<0;lay()}
  else app.innerHTML=cut()+`<input id="q" type="search" placeholder="제목이나 곳으로 찾기" aria-label="제목이나 곳으로 찾기" value="${find.replace(/[&"<]/g,c=>`&#${c.charCodeAt(0)};`)}"><div id="rows">${rows()}</div>`};
 const show=()=>{draw();scrollTo(0,0)};
 const move=d=>{if(d>0)next();else{const i=near(-1);if(i<0)return;at=i}show()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if('k'in d){k=d.k;write({...read(),k});if(view=='read'&&fits(feed[at]))draw();else if(view=='read'){next();show()}else{draw();scrollTo(0,0)}}
+ if('k'in d){k=d.k;write({...read(),k});if(page=='read'&&fits(feed[at]))draw();else if(page=='read'){next();show()}else{draw();scrollTo(0,0)}}
  // 목록에서 고른 이야기는 창으로 연다. 닫으면 보던 자리의 목록이 그대로 있고, 폰의 뒤로 가기도 Daily가 이 창부터 닫는다
- else if(d.id){const x=byId[d.id];see(x);one.innerHTML=`<article><header><button data-close>목록으로</button></header>${story(x,`<h2 class="t" id="one-t">${x.title}</h2>`)}</article>`;one.showModal();one.scrollTop=0}
+ else if(d.id){const x=byId[d.id];see(x);one.innerHTML=`<article><header><button data-close>닫기</button></header>${story(x,`<h2 class="t" id="one-t">${x.title}</h2>`)}</article>`;if(!one.open)one.showModal();one.scrollTop=0;lay()}
  else if('close'in d)one.close()});
 app.addEventListener('input',e=>{if(e.target.id=='q'){find=e.target.value;$('rows').innerHTML=rows()}});
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
-$('t-read').onclick=()=>{view='read';if(!fits(feed[at]))next();show()};$('t-list').onclick=()=>{view='list';show()};
+$('t-read').onclick=()=>{page='read';if(!fits(feed[at]))next();show()};$('t-list').onclick=()=>{page='list';show()};
 // 옆으로 밀기: 세로로 읽는 손짓과 헷갈리지 않게 가로가 두 배 넘게 길 때만 넘긴다
 let sx=0,sy=0;app.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-app.addEventListener('touchend',e=>{if(view!='read')return;const t=e.changedTouches[0],x=t.clientX-sx;if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(t.clientY-sy))move(x<0?1:-1)});
+app.addEventListener('touchend',e=>{if(page!='read')return;const t=e.changedTouches[0],x=t.clientX-sx;if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(t.clientY-sy))move(x<0?1:-1)});
 // 폰은 앱을 닫지 않고 숨겨 두기도 한다. 세 시간 넘게 떠났다 돌아오면 새로 연 것으로 보고 다른 이야기를 꺼낸다
-document.addEventListener('visibilitychange',()=>{if(document.hidden)left=Date.now();else if(left&&Date.now()-left>108e5&&view=='read')move(1)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)left=Date.now();else if(left&&Date.now()-left>108e5&&page=='read')move(1)});
+addEventListener('resize',lay);
 next();draw();
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>r.active.postMessage('fill')).catch(()=>{})}
