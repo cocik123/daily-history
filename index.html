@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#17594c">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121716);--ink:light-dark(#16201e,#e9f0ee);--sub:light-dark(#55625f,#a3b3af);--key:light-dark(#17594c,#7fd0bd);--on:light-dark(#fff,#0b1f1a);--say:light-dark(#eceeed,#242b29);--line:light-dark(#d5dbd9,#38423f)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121716);--ink:light-dark(#16201e,#e9f0ee);--sub:light-dark(#55625f,#a3b3af);--key:light-dark(#17594c,#7fd0bd);--on:light-dark(#fff,#0b1f1a);--line:light-dark(#d5dbd9,#38423f);--sea:light-dark(#e3ecee,#1c2627);--land:light-dark(#b3c3b8,#4d5f57);--dot:light-dark(#c23b12,#ff9a5c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 html:has(dialog[open]){overflow:hidden}
@@ -21,12 +21,15 @@ h1,h2.t{font-size:25px;line-height:1.35;margin:18px 0 8px;text-wrap:balance}
 .at{margin:0;color:var(--sub);font-size:15px;line-height:1.55}
 h3{font-size:17px;margin:26px 0 4px;color:var(--key)}
 p{margin:10px 0}
-/* 말 한 가지. 회색 바탕은 누르면 소리가 나는 곳에만 쓴다(다른 과목 앱과 같은 규칙) */
-.w{display:grid;gap:8px;margin-top:8px}.w>div,.w>button{display:flex;align-items:center;gap:14px;width:100%;padding:8px 14px;border-radius:10px;text-align:left;line-height:1.4;font-weight:400}
-.w>div{box-shadow:inset 0 0 0 1px var(--line)}
-.w>button{background:var(--say);box-shadow:none}.w>button:active{background:var(--line)}
-.w b{font-size:23px;font-weight:600;flex:1 1 55%}.w small{flex:1 1 45%;font-size:14px;color:var(--sub);text-align:right}.w small strong{display:block;font-size:16px;color:var(--ink);font-weight:500}
-.note{font-size:15px;color:var(--sub);line-height:1.65}
+figure{margin:12px 0 0}figure img{display:block;margin:auto;height:auto;border-radius:10px;background:var(--sea)}
+figcaption{margin-top:6px;font-size:14px;line-height:1.5;color:var(--sub)}figcaption small{font-size:12px}figcaption a{color:inherit}
+/* 어디, 어떤 때: 왼쪽에 지도, 오른쪽에 그 시기 */
+.when{display:grid;grid-template-columns:132px 1fr;gap:14px;margin:16px 0 4px;align-items:start}
+.map{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--sea)}
+.map svg{display:block;width:100%;height:100%;fill:var(--land);stroke:var(--sea);stroke-width:.8}
+.map .l{stroke:var(--dot);stroke-width:2;stroke-dasharray:5 4;fill:none}
+.map i{position:absolute;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:var(--dot);border:2px solid var(--bg)}
+.when b{display:block;color:var(--key);line-height:1.4}.when p{margin:3px 0 0;font-size:15px;line-height:1.6}
 nav,.go{position:fixed;inset:auto 0 0;background:var(--bg);padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 nav div,.go div{max-width:568px;margin:auto;display:flex;gap:8px}nav button{flex:1}
 .go{bottom:calc(57px + env(safe-area-inset-bottom,0px));padding:6px 16px;border:0}.go button{flex:1}.go .next{flex:2;box-shadow:inset 0 0 0 2px var(--key);font-weight:700;color:var(--key)}
@@ -40,7 +43,9 @@ dialog header{position:sticky;top:0;background:var(--bg);padding:calc(8px + env(
 <div class="go" id="go"><div><button id="prev">이전</button><button id="next" class="next">다른 이야기</button></div></div>
 <nav aria-label="메뉴"><div><button id="t-read">읽기</button><button id="t-list">목록</button></div></nav>
 <dialog id="one" aria-labelledby="one-t"></dialog>
-<script src="data.js?v=1"></script>
+<script src="data.js?v=2"></script>
+<script src="pics.js?v=2"></script>
+<script src="map.js?v=2"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),one=$('one'),LS='annals-v1',KIND={'':'모두',w:'세계사',k:'국사'};
 // 기록은 본 이야기의 차례와 고른 갈래뿐이다. Daily와 Annals를 함께 열어도 서로 지우지 않도록 쓰기 직전에 다시 읽는다
@@ -53,13 +58,14 @@ const see=x=>write({seen:mark(read().seen,x.id),k});
 // 앞뒤에서 고른 갈래에 맞는 가장 가까운 이야기
 const near=d=>{for(let i=at+d;feed[i];i+=d)if(fits(feed[i]))return i;return -1};
 const next=()=>{const i=near(1);if(i>=0)at=i;else{const r=pick(read().seen,X.filter(fits));write({seen:r.seen,k});feed.push(r.x);at=feed.length-1}};
-const hush=()=>{try{speechSynthesis.cancel()}catch{}};
-const story=(x,h)=>`${h}<p class="at">${x.when}<br>${x.where}</p>
-${x.s.map(p=>`<p>${p}</p>`).join('')}<h3>왜 그랬나</h3>${x.q.map(p=>`<p>${p}</p>`).join('')}
-<h3>말 한 가지</h3><div class="w"><div><b lang="ko-Hani">${x.w.h}</b><small><strong>${x.w.kr}</strong>${x.w.g.join(', ')}</small></div>
-<button data-say="en-US" data-t="${x.w.en}"><b lang="en">${x.w.en}</b><small><strong>${x.w.ens}</strong>영어</small></button>
-<button data-say="ja-JP" data-t="${x.w.kana}"><b lang="ja">${x.w.ja}</b><small><strong lang="ja">${x.w.kana}</strong>${romaji(x.w.kana)}</small></button></div>
-<p class="note">${x.w.note}</p><p class="note" data-msg role="status"></p>`;
+// 작은 지도: 찍을 곳이 모두 들어오게 창을 잡는다. 위도가 높을수록 경도 1도가 짧아지므로(cos) 그만큼 가로를 넓게 잡아야 땅 모양이 눌리지 않는다
+const map=x=>{const la=x.at.map(p=>p[0]),lo=x.at.map(p=>p[1]),mid=a=>(Math.min(...a)+Math.max(...a))/2,gap=a=>Math.max(...a)-Math.min(...a),kr=x.k=='k'&&la.every(v=>v>33&&v<43)&&lo.every(v=>v>124&&v<131);
+ const cy=kr?38:mid(la),cx=kr?127.6:mid(lo),c=Math.cos(cy*Math.PI/180),h=kr?11.4:Math.max(x.k=='k'?14:38,gap(la)*1.35,gap(lo)*c*1.35),w=h/c,L=cx-w/2,T=cy+h/2;
+ return`<div class="map" role="img" aria-label="지도: ${x.where}"><svg viewBox="${L} ${-T} ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${(x.k=='k'?[0]:[-360,0,360]).map(d=>`<path transform="translate(${d})" vector-effect="non-scaling-stroke" d="${x.k=='k'?LAND.east:LAND.world}"/>`).join('')}${x.id=='line38'?`<path class="l" vector-effect="non-scaling-stroke" d="M${L} -38h${w}"/>`:''}</svg>${x.at.map(([a,o])=>`<i style="left:${((o-L)/w*100).toFixed(1)}%;top:${((T-a)/h*100).toFixed(1)}%"></i>`).join('')}</div>`};
+const pic=x=>{const p=PIC[x.id];return p?`<figure><img src="img/${x.id}.webp" width="${p.w}" height="${p.h}" style="width:min(100%,${(52*p.w/p.h).toFixed(1)}vh)" alt="${p.t}" onerror="this.closest('figure').hidden=true"><figcaption>${p.t}<br><small>${p.by}, ${p.lic}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.f)}" target="_blank" rel="noopener">위키미디어 공용</a></small></figcaption></figure>`:''};
+const story=(x,h)=>`${h}<p class="at">${x.when}<br>${x.where}</p>${pic(x)}
+<div class="when">${map(x)}<div><b>${x.era.name}</b><p>${x.era.text}</p></div></div>
+${x.s.map(p=>`<p>${p}</p>`).join('')}<h3>왜 그랬나</h3>${x.q.map(p=>`<p>${p}</p>`).join('')}`;
 const cut=()=>`<div class="cut" role="group" aria-label="갈래">${Object.entries(KIND).map(([a,b])=>`<button data-k="${a}" aria-pressed="${a==k}">${b}</button>`).join('')}</div>`;
 const rows=()=>{const q=find.trim().replace(/\s/g,'').toLowerCase(),xs=X.filter(x=>fits(x)&&(x.title+x.where+x.when).replace(/\s/g,'').toLowerCase().includes(q)).sort((a,b)=>a.y-b.y);
  return xs.length?`<ul>${xs.map(x=>`<li><button data-id="${x.id}">${x.title}<small>${x.when}, ${x.where}</small></button></li>`).join('')}</ul>`:'<p>그 말이 든 이야기가 없어요. 짧게 줄여 찾아보세요.</p>'};
@@ -67,18 +73,13 @@ const draw=()=>{for(const v of['read','list'])v==view?$('t-'+v).setAttribute('ar
  app.className=view;$('go').hidden=view!='read';$('go').style.display=view=='read'?'':'none';
  if(view=='read'){app.innerHTML=cut()+story(feed[at],`<h1>${feed[at].title}</h1>`);$('prev').disabled=near(-1)<0}
  else app.innerHTML=cut()+`<input id="q" type="search" placeholder="제목이나 곳으로 찾기" aria-label="제목이나 곳으로 찾기" value="${find.replace(/[&"<]/g,c=>`&#${c.charCodeAt(0)};`)}"><div id="rows">${rows()}</div>`};
-const show=()=>{hush();draw();scrollTo(0,0)};
+const show=()=>{draw();scrollTo(0,0)};
 const move=d=>{if(d>0)next();else{const i=near(-1);if(i<0)return;at=i}show()};
-const say=b=>{const m=b.closest('main,dialog').querySelector('[data-msg]'),lang=b.dataset.say;m.textContent='';
- try{const u=new SpeechSynthesisUtterance(b.dataset.t),vs=speechSynthesis.getVoices(),v=vs.find(a=>a.lang.replace('_','-')==lang)||vs.find(a=>a.lang.slice(0,2)==lang.slice(0,2));u.lang=lang;u.rate=.85;if(v)u.voice=v;
-  u.onerror=e=>{if(!/cancel|interrupt/.test(e.error))m.textContent='이 기기에서는 소리를 내지 못했어요.'};speechSynthesis.cancel();speechSynthesis.speak(u)}catch{m.textContent='이 기기에서는 소리를 내지 못했어요.'}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.say)say(b);
- else if('k'in d){k=d.k;write({...read(),k});if(view=='read'&&fits(feed[at]))draw();else if(view=='read'){next();show()}else{draw();scrollTo(0,0)}}
+ if('k'in d){k=d.k;write({...read(),k});if(view=='read'&&fits(feed[at]))draw();else if(view=='read'){next();show()}else{draw();scrollTo(0,0)}}
  // 목록에서 고른 이야기는 창으로 연다. 닫으면 보던 자리의 목록이 그대로 있고, 폰의 뒤로 가기도 Daily가 이 창부터 닫는다
  else if(d.id){const x=byId[d.id];see(x);one.innerHTML=`<article><header><button data-close>목록으로</button></header>${story(x,`<h2 class="t" id="one-t">${x.title}</h2>`)}</article>`;one.showModal();one.scrollTop=0}
  else if('close'in d)one.close()});
-one.addEventListener('close',hush);
 app.addEventListener('input',e=>{if(e.target.id=='q'){find=e.target.value;$('rows').innerHTML=rows()}});
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 $('t-read').onclick=()=>{view='read';if(!fits(feed[at]))next();show()};$('t-list').onclick=()=>{view='list';show()};
@@ -89,5 +90,5 @@ app.addEventListener('touchend',e=>{if(view!='read')return;const t=e.changedTouc
 document.addEventListener('visibilitychange',()=>{if(document.hidden)left=Date.now();else if(left&&Date.now()-left>108e5&&view=='read')move(1)});
 next();draw();
 navigator.storage?.persist?.().catch(()=>{});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>r.active.postMessage('fill')).catch(()=>{})}
 }</script></body></html>

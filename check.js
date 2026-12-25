@@ -1,5 +1,5 @@
-// 자료 검사: node check.js. 이야기의 꼴, 한자와 읽는 법의 짝, 시대와 지역의 고르기, 뽑기, 번호를 확인한다.
-const fs=require('fs'),rd=f=>fs.readFileSync(__dirname+'/'+f,'utf8'),{X,pick,romaji}=require('./data.js');
+// 자료 검사: node check.js. 이야기의 꼴, 시대와 지역의 고르기, 뽑기, 번호를 확인한다.
+const fs=require('fs'),rd=f=>fs.readFileSync(__dirname+'/'+f,'utf8'),{X,pick}=require('./data.js');
 let bad=0;const err=(w,m)=>{bad++;console.log(w,m)},ids=new Set,titles=new Set;
 for(const x of X){const e=m=>err(x.id,m);
  if(ids.has(x.id))e('이름표 중복');ids.add(x.id);if(titles.has(x.title))e('제목 중복');titles.add(x.title);
@@ -7,14 +7,12 @@ for(const x of X){const e=m=>err(x.id,m);
  for(const f of['tag','when','where','title'])if(!x[f])e(f+' 없음');
  if(!x.s.length)e('이야기 없음');if(!x.q.length)e('왜 없음');
  for(const p of[...x.s,...x.q])if(!/[.?]["”]?$/.test(p))e('문단 끝: '+p.slice(-12));
- const w=x.w;if(!w||!w.note){e('말 한 줄');continue}
- if([...w.h].length!=[...w.kr].length||[...w.h].length!=w.g.length)e('한자와 소리와 풀이의 수');
- if(!/^[\u4e00-\u9fff]+$/.test(w.h)||!/^[가-힣]+$/.test(w.kr))e('한자말');
- // 풀이의 끝 글자는 그 글자의 소리다. 두음 법칙(량=양, 련=연, 례=예…)만 다를 수 있다
- w.g.forEach((g,i)=>{const a=g.at(-1),b=w.kr[i],c=s=>{const n=s.charCodeAt(0)-44032;return[Math.floor(n/588),n%588]},[p,q]=c(a),[r,t]=c(b);if(q!=t||(p!=r&&!([5,2].includes(p)&&[11,2].includes(r))))e(`풀이 "${g}"와 소리 "${b}"`)});
- if(!/^[A-Za-z ]+$/.test(w.en)||!/^[가-힣 ]+$/.test(w.ens))e('영어');
- if(!/^[ぁ-んァ-ヶー]+$/.test(w.kana)||romaji(w.kana).includes('?'))e('가나 '+w.kana);
+ if(!x.at?.length||x.at.some(p=>p.length!=2||!(Math.abs(p[0])<=60)||!(p[1]>=-200&&p[1]<=180)))e('위치');
+ if(!x.era?.name||!/[.]$/.test(x.era.text||'')||x.era.text.length>130)e('시기 설명');
  if(/[—–]/.test(JSON.stringify(x)))e('긴 줄표')}
+{const{PIC}=require('./pics.js');for(const x of X){const p=PIC[x.id];if(!p||!p.t||!p.by||!p.lic||!p.f||!(p.w>200)||!fs.existsSync(`${__dirname}/img/${x.id}.webp`))err(x.id,'그림')}
+ for(const id in PIC)if(!ids.has(id))err(id,'이야기 없는 그림')}
+for(const[k,d]of Object.entries(new Function(rd('map.js')+';return LAND')()))if(!/^(M(-?(\d+(\.\d+)?|\.\d+) -?(\d+(\.\d+)?|\.\d+)L?)+Z)+$/.test(d)||/-0?[ LZ]/.test(d))err('map.js',k+' 길');
 const cnt=(xs,f)=>xs.reduce((o,x)=>(o[f(x)]=(o[f(x)]||0)+1,o),{});
 for(const[k,name]of[['w','세계사'],['k','국사']]){const p=X.filter(x=>x.k==k),c=cnt(p,x=>x.tag);console.log(name,p.length+'편',JSON.stringify(c));
  if(p.length<25)err(name,'25편이 안 됨');if(Object.values(c).some(n=>n>p.length/3))err(name,'한쪽으로 치우침')}
