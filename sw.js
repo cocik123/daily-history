@@ -1,6 +1,6 @@
 // 화면과 이야기를 폰에 저장해 두어 인터넷 없이도, 신호가 약해도 바로 열리게 한다.
 // 고칠 때마다 이 번호와 index.html의 ?v= 번호를 함께 올린다(check.js가 같은지 검사한다).
-const N = 3, V = "annals-v" + N;
+const N = 4, V = "annals-v" + N;
 // 그림은 따로 담는다. 글을 고쳐 N을 올려도 그림을 다시 받지 않게 하려는 것이다. 이미 있던 그림을 바꾸면 P의 번호도 올린다. 새로 더한 그림은 fill이 알아서 이어 받으니 그대로 둔다.
 const P = "annals-pic1";
 importScripts("pics.js?v=" + N);
